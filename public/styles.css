@@ -57,6 +57,8 @@ a { color: inherit; }
 .picker.single .graph path, .picker.single .graph circle { stroke: var(--c); }
 .picker.single .graph circle { fill: var(--night); stroke-width: 12; }
 .switch { background: none; border: 0; padding: 4px 0; width: fit-content; color: var(--muted); text-decoration: underline; text-underline-offset: 4px; }
+.account { color: var(--muted); font-size: 15px; }
+.signin { text-decoration: none; width: fit-content; padding: 15px 24px; font-family: var(--mono); font-stretch: 80%; }
 .switch:hover { color: var(--paper); }
 
 /* ---------- Loading ---------- */

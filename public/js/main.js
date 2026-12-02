@@ -1,6 +1,6 @@
-import { fetchRecap } from './api.js';
+import { fetchRecap, fetchSession, signOut } from './api.js';
 import { h, mountTooltip } from './dom.js';
-import { mountRepoPicker, mountUserPicker } from './picker.js';
+import { mountRepoPicker, mountSignIn, mountUserPicker } from './picker.js';
 import { repoSlides } from './repo-slides.js';
 import { mountStory } from './story.js';
 import { userSlides } from './user-slides.js';
@@ -11,9 +11,12 @@ const hideTip = mountTooltip(document.getElementById('tip'));
 const USER_ROUTE = /^#\/@([^/]+)\/([^/]+)\/(\d{4})(?:\/(\d+))?$/;
 const REPO_ROUTE = /^#\/([^/@][^/]*\/[^/]+)\/(\d{4})(?:\/(\d+))?$/;
 const REPO_PICKER_HASH = '#/repo';
+const RETURN_KEY = 'recap-return-to';
+const UNAUTHORIZED = 401;
 
 let story = null;
 let loading = null;
+let session = { hosted: false, login: null };
 
 function leaveCurrentView() {
   story?.destroy();
@@ -26,18 +29,60 @@ function setUrl(hash) {
   history.replaceState(null, '', hash || location.pathname);
 }
 
+/** The hash never reaches the server, so it is kept here across the trip to GitHub. */
+function rememberPlace(hash) {
+  try {
+    sessionStorage.setItem(RETURN_KEY, hash);
+  } catch {
+    // Storage can be blocked; sign-in still works and lands on the start page.
+  }
+}
+
+function recallPlace() {
+  try {
+    const hash = sessionStorage.getItem(RETURN_KEY);
+    sessionStorage.removeItem(RETURN_KEY);
+    return hash;
+  } catch {
+    return null;
+  }
+}
+
+function showSignIn(problem) {
+  leaveCurrentView();
+  document.title = 'GitHub Recap';
+  const place = location.hash;
+  mountSignIn(root, { problem, onSignIn: () => rememberPlace(place) });
+}
+
+function account() {
+  if (!session.hosted) return null;
+  return {
+    login: session.login,
+    onSignOut: async () => {
+      try {
+        await signOut();
+        session = { ...session, login: null };
+        showSignIn();
+      } catch (error) {
+        showUserPicker({ problem: error.message });
+      }
+    },
+  };
+}
+
 function showUserPicker(options = {}) {
   leaveCurrentView();
   document.title = 'GitHub Recap';
   setUrl('');
-  mountUserPicker(root, { ...options, onSwitch: () => showRepoPicker(), onSubmit: (login, year) => playUser({ login, year }) });
+  mountUserPicker(root, { ...options, account: account(), onSwitch: () => showRepoPicker(), onSubmit: (login, year) => playUser({ login, year }) });
 }
 
 function showRepoPicker(options = {}) {
   leaveCurrentView();
   document.title = 'GitHub Recap';
   setUrl(REPO_PICKER_HASH);
-  mountRepoPicker(root, { ...options, onSwitch: () => showUserPicker(), onSubmit: (repo, year) => playRepo({ repo, year }) });
+  mountRepoPicker(root, { ...options, account: account(), onSwitch: () => showUserPicker(), onSubmit: (repo, year) => playRepo({ repo, year }) });
 }
 
 function showLoading(title, onCancel) {
@@ -69,7 +114,9 @@ async function load({ title, path, params, backToPicker, open }) {
     loading = null;
     open(recap);
   } catch (error) {
-    if (!controller.signal.aborted) backToPicker(error.message);
+    if (controller.signal.aborted) return;
+    if (session.hosted && error.status === UNAUTHORIZED) showSignIn('Your sign-in expired. Sign in again to continue.');
+    else backToPicker(error.message);
   }
 }
 
@@ -125,5 +172,20 @@ function openFromUrl() {
   return showUserPicker();
 }
 
-addEventListener('hashchange', openFromUrl);
-openFromUrl();
+async function boot() {
+  const signin = new URLSearchParams(location.search).get('signin');
+  if (signin) {
+    const place = signin === 'ok' ? recallPlace() : null;
+    history.replaceState(null, '', `${location.pathname}${place ?? ''}`);
+  }
+  try {
+    session = await fetchSession();
+  } catch {
+    return showSignIn('Could not reach the server. Reload to try again.');
+  }
+  if (session.hosted && !session.login) return showSignIn(signin === 'failed' ? 'GitHub sign-in did not complete. Try again.' : undefined);
+  addEventListener('hashchange', openFromUrl);
+  return openFromUrl();
+}
+
+boot();

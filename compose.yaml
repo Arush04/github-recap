@@ -1,0 +1,10 @@
+services:
+  recap:
+    build: .
+    env_file: .env
+    # Loopback only: put an HTTPS proxy or `tailscale serve` in front.
+    ports: ["127.0.0.1:4321:4321"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
