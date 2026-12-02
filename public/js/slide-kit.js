@@ -1,4 +1,4 @@
-import { drawCard, downloadCard } from './card.js';
+import { CARD_COLORS, drawCard, downloadCard } from './card.js';
 import { columns } from './charts.js';
 import { h } from './dom.js';
 import { compact, count, day, hour, MONTH_INITIALS, monthName, percent, plural } from './format.js';
@@ -86,6 +86,14 @@ export function threadList(threads, describe) {
 export function personalitySlide(personality, intro) {
   return solo(cmd('whoami'), lead(intro), heroText(personality.name), more(personality.line),
     h('p', { class: 'badge' }, personality.evidence));
+}
+
+/** Shown in full, not rounded, so the card matches the lines-changed slide. */
+export function churnStats({ additions, deletions }) {
+  return [
+    ['lines added', `+${count(additions)}`, CARD_COLORS.added],
+    ['lines deleted', `−${count(deletions)}`, CARD_COLORS.deleted],
+  ];
 }
 
 export function cardSlide(model, { command, summary, caution, exitLabel }, { onReplay, onExit }) {

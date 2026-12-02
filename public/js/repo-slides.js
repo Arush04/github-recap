@@ -3,7 +3,7 @@ import { heatmap, ranking } from './charts.js';
 import { h } from './dom.js';
 import { compact, count, day, duration, hour, monthName, percent, plural } from './format.js';
 import {
-  avatarImage, cardSlide, churnPanel, cmd, facts, fine, hero, heroText, hourlyPanel, lead, monthlyPanel, more, panel, periodLine,
+  avatarImage, cardSlide, churnPanel, churnStats, cmd, facts, fine, hero, heroText, hourlyPanel, lead, monthlyPanel, more, panel, periodLine,
   personalitySlide, range, sampleNote, searchRange, solo, split, threadList, versusLastYear, yearLabel,
 } from './slide-kit.js';
 
@@ -33,6 +33,7 @@ function cardModel(r) {
       r.pulls.medianHours === null ? ['issues closed', compact(r.issues.closed), CARD_COLORS.sky] : ['median merge', duration(r.pulls.medianHours), CARD_COLORS.sky],
       ['releases', compact(r.releases.total), CARD_COLORS.coral],
       r.rhythm.streak ? ['day streak', compact(r.rhythm.streak.length), CARD_COLORS.mint] : ['stars today', compact(r.repo.stars), CARD_COLORS.mint],
+      ...churnStats(r.churn),
     ],
     credit: top ? `Top contributor: ${top.name} (${percent(top.commits / r.people.humanCommits)})` : r.repo.name,
     personality: r.personality,

@@ -3,7 +3,7 @@ import { heatmap, ranking } from './charts.js';
 import { h } from './dom.js';
 import { compact, count, day, duration, hour, percent, plural } from './format.js';
 import {
-  avatarImage, cardSlide, churnPanel, cmd, facts, fine, hero, heroText, hourlyPanel, lead, monthlyPanel, more, panel, periodLine,
+  avatarImage, cardSlide, churnPanel, churnStats, cmd, facts, fine, hero, heroText, hourlyPanel, lead, monthlyPanel, more, panel, periodLine,
   personalitySlide, range, searchRange, solo, split, threadList, versusLastYear, yearLabel,
 } from './slide-kit.js';
 
@@ -39,6 +39,7 @@ function cardModel(r) {
       r.pulls.medianHours === null ? ['issues opened', compact(r.issues.opened), CARD_COLORS.sky] : ['median merge', duration(r.pulls.medianHours), CARD_COLORS.sky],
       ['commits', compact(r.commits.total), CARD_COLORS.coral],
       ['day streak', compact(r.rhythm.streak?.length ?? 0), CARD_COLORS.mint],
+      ...churnStats(r.churn),
     ],
     // Repository names stay off the card: it is made to be shared, and some are private.
     credit: `Busiest hour: ${hour(r.rhythm.peakHour)}. Busiest day: ${r.rhythm.peakWeekday}.`,

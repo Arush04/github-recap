@@ -1,5 +1,7 @@
-export const CARD_COLORS = { night: '#14121f', paper: '#f4f1ff', muted: '#a8a2c2', violet: '#5b3df5', mint: '#35e0a1', coral: '#ff6a4d', sun: '#ffc93d', sky: '#6cc5ff', pink: '#ff8ac4' };
+export const CARD_COLORS = { night: '#14121f', paper: '#f4f1ff', muted: '#a8a2c2', violet: '#5b3df5', mint: '#35e0a1', coral: '#ff6a4d', sun: '#ffc93d', sky: '#6cc5ff', pink: '#ff8ac4', added: '#3fb950', deleted: '#f0665e' };
 const MARGIN = 72;
+const STAT_TOP = 610;
+const STAT_ROW = 128;
 const MONO = '"Martian Mono", monospace';
 
 function fitText(ctx, text, maxWidth, weight, size, minSize) {
@@ -16,7 +18,7 @@ function fitText(ctx, text, maxWidth, weight, size, minSize) {
 
 function drawGraph(ctx) {
   const lanes = [
-    [CARD_COLORS.violet, 'M 800 -20 V 420 C 800 520 1000 480 1000 580 V 700'],
+    [CARD_COLORS.violet, 'M 800 -20 V 420 C 800 520 1000 480 1000 580 V 620'],
     [CARD_COLORS.coral, 'M 900 -20 V 160 C 900 260 800 240 800 340'],
     [CARD_COLORS.sun, 'M 1000 -20 V 240 C 1000 330 900 330 900 420 V 520'],
   ];
@@ -57,12 +59,12 @@ export async function drawCard(canvas, model) {
 
   model.stats.forEach(([label, value, color], index) => {
     const x = MARGIN + (index % 2) * (inner / 2);
-    const y = 660 + Math.floor(index / 2) * 150;
+    const y = STAT_TOP + Math.floor(index / 2) * STAT_ROW;
     ctx.fillStyle = color;
-    ctx.fillText(fitText(ctx, value, inner / 2 - 40, 800, 74, 36), x, y);
+    ctx.fillText(fitText(ctx, value, inner / 2 - 40, 800, 68, 30), x, y);
     ctx.fillStyle = CARD_COLORS.muted;
     ctx.font = `500 26px ${MONO}`;
-    ctx.fillText(label, x, y + 42);
+    ctx.fillText(label, x, y + 46);
   });
 
   ctx.fillStyle = CARD_COLORS.violet;
