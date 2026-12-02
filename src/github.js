@@ -5,6 +5,8 @@ const ENDPOINT = 'https://api.github.com/graphql';
 const MAX_ATTEMPTS = 4;
 // GitHub's secondary rate limit punishes bursts, so requests share one small pool.
 const MAX_CONCURRENT = 5;
+// Shared by every signed-in visitor; each visitor is still held to MAX_CONCURRENT.
+const MAX_SOCKETS = 60;
 const REQUEST_TIMEOUT_MS = 45_000;
 
 /** An error whose message is safe and useful to show to the person in the browser. */
@@ -71,12 +73,12 @@ function describeErrors(errors) {
 
 // api.github.com has no IPv6 address. Asking for one anyway stalls every
 // connection on networks whose resolver drops AAAA lookups, so pin IPv4.
-const agent = new Agent({ keepAlive: true, maxSockets: MAX_CONCURRENT, family: 4 });
+const agent = new Agent({ keepAlive: true, maxSockets: MAX_SOCKETS, family: 4 });
 
-function postJson(url, headers, body) {
+export function requestJson(url, { method, headers, body }) {
   return new Promise((resolve, reject) => {
     const req = request(url, {
-      method: 'POST',
+      method,
       agent,
       headers: { ...headers, 'content-length': Buffer.byteLength(body) },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -102,18 +104,18 @@ export function createClient(token) {
     const isLast = attempt === MAX_ATTEMPTS - 1;
     let response;
     try {
-      response = await postJson(ENDPOINT, {
-        authorization: `Bearer ${token}`,
-        'content-type': 'application/json',
-        'user-agent': 'github-recap',
-      }, body);
+      response = await requestJson(ENDPOINT, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', 'user-agent': 'github-recap' },
+        body,
+      });
     } catch (error) {
       if (isLast) throw new UserFacingError(`Could not reach GitHub (${error.message}).`, 502);
       return { retryIn: retryDelay(0, attempt) };
     }
 
     if (response.status === 401) {
-      throw new UserFacingError('GitHub rejected the token. Run `gh auth login` or refresh GITHUB_TOKEN.', 401);
+      throw new UserFacingError('GitHub no longer accepts this login. Sign in again, or run `gh auth login` for a local copy.', 401);
     }
     const isTransient = response.status >= 500 || response.status === 403 || response.status === 429;
     if (isTransient && !isLast) return { retryIn: retryDelay(response.retryAfter, attempt) };

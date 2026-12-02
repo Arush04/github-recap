@@ -11,7 +11,7 @@ function yearField(selected) {
     h('input', { type: 'radio', name: 'year', value, checked: value === current }), h('span', {}, String(value)))));
 }
 
-function entryForm({ title, accent, intro, name, label, placeholder, value, year, problem, switchLabel, onSwitch, onSubmit, oninput }) {
+function entryForm({ title, accent, intro, name, label, placeholder, value, year, problem, switchLabel, onSwitch, onSubmit, oninput, account }) {
   const input = h('input', { name, value, placeholder, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-label': label, oninput });
   const submit = (text) => {
     const trimmed = text.trim();
@@ -24,7 +24,8 @@ function entryForm({ title, accent, intro, name, label, placeholder, value, year
     h('div', { class: 'prompt' }, h('span', { class: 'prompt-sign', 'aria-hidden': 'true' }, '$ recap'), input, h('button', { class: 'run', type: 'submit' }, 'Play recap')),
     yearField(year),
     problem && h('p', { class: 'problem', role: 'alert' }, problem),
-    h('button', { class: 'switch', type: 'button', onclick: onSwitch }, switchLabel));
+    h('button', { class: 'switch', type: 'button', onclick: onSwitch }, switchLabel),
+    account && h('p', { class: 'account' }, `Signed in as ${account.login}. `, h('button', { class: 'switch', type: 'button', onclick: account.onSignOut }, 'Sign out')));
   return { form, input, submit };
 }
 
@@ -42,11 +43,19 @@ function branchArt() {
     svg('circle', { cx: 1260, cy: 760, r: 24, style: '--c:var(--sun)' }));
 }
 
-export function mountUserPicker(root, { login = '', year, problem, onSubmit, onSwitch }) {
+export function mountSignIn(root, { problem, onSignIn }) {
+  root.replaceChildren(h('div', { class: 'picker single' }, branchArt(), h('div', { class: 'picker-main' },
+    h('h1', {}, 'Every repo. One year. ', h('span', {}, 'All yours.')),
+    h('p', { class: 'picker-lede' }, 'Sign in with GitHub to play your year. The recap only shows what your own account can already see.'),
+    h('a', { class: 'run signin', href: '/auth/login', onclick: onSignIn }, 'Sign in with GitHub'),
+    problem && h('p', { class: 'problem', role: 'alert' }, problem))));
+}
+
+export function mountUserPicker(root, { login = '', year, problem, account, onSubmit, onSwitch }) {
   const { form, input } = entryForm({
     title: 'Every repo. One year.', accent: 'All yours.', name: 'login', label: 'GitHub username', placeholder: 'github username',
     intro: 'Type a GitHub username. The recap finds the organization they worked in most and adds up every repository in it.',
-    value: login, year, problem, onSubmit, onSwitch, switchLabel: 'Recap a single repository instead',
+    value: login, year, problem, account, onSubmit, onSwitch, switchLabel: 'Recap a single repository instead',
   });
   root.replaceChildren(h('div', { class: 'picker single' }, branchArt(), form));
   input.focus();
@@ -73,14 +82,14 @@ function repoRow(repo, onPick) {
     h('b', {}, repo.name), h('small', {}, relativeDay(repo.pushedAt)), meta && h('small', { class: 'meta' }, meta)));
 }
 
-export function mountRepoPicker(root, { repo = '', year, problem, onSubmit, onSwitch }) {
+export function mountRepoPicker(root, { repo = '', year, problem, account, onSubmit, onSwitch }) {
   let repos = [];
   const list = h('ul', { class: 'repo-list' });
   const note = h('p', { class: 'repo-note' }, 'Loading your repositories…');
   const { form, input, submit } = entryForm({
     title: 'One repo. One year.', accent: 'Replayed.', name: 'repo', label: 'Repository', placeholder: 'owner/name',
     intro: 'Pick a repository and get its year as a story: the commits, the people, the late nights and the releases.',
-    value: repo, year, problem, onSubmit, onSwitch, switchLabel: 'Recap a person across their organization instead', oninput: renderList,
+    value: repo, year, problem, account, onSubmit, onSwitch, switchLabel: 'Recap a person across their organization instead', oninput: renderList,
   });
 
   function renderList() {

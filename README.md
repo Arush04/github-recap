@@ -3,7 +3,7 @@
 A Spotify-Wrapped-style year in review on GitHub. Type a username to see that person's year across every
 repository in their organization, or switch to a single repository.
 
-## Run
+## Run it yourself
 
 ```sh
 npm start        # then open http://localhost:4321
@@ -17,6 +17,36 @@ Deep links (the last number is the slide):
 
 - Person: `http://localhost:4321/#/@login/org/2026/3`
 - Repository: `http://localhost:4321/#/owner/name/2026/3`
+
+## Host it for others
+
+Hosted mode makes every visitor sign in with GitHub and uses only their access. It never uses the `gh` login or
+`GITHUB_TOKEN` of the machine it runs on.
+
+1. Register an app on GitHub with the callback URL `<BASE_URL>/auth/callback`.
+
+   | | GitHub App (recommended) | OAuth App |
+   |---|---|---|
+   | Access to private repositories | Read-only, chosen by you | Full read and write (the `repo` scope has no read-only form) |
+   | Permissions | Repository: Contents, Issues, Metadata and Pull requests, all read. Organization: Members, read | Set by `OAUTH_SCOPE` |
+   | Organization approval | An owner installs it and picks repositories | An owner may have to approve it |
+   | Setting | `OAUTH_SCOPE=` (empty) | Leave `OAUTH_SCOPE` unset |
+
+   A GitHub App sees private repositories only where it is installed.
+
+2. Copy `.env.example` to `.env` and fill it in.
+3. Start it with `docker compose up -d --build`. It listens on `127.0.0.1:4321`.
+4. Put HTTPS in front of it, with `BASE_URL` set to that address. Inside a tailnet, `tailscale serve 4321` is enough.
+   A proxy must pass the original `Host` header through.
+
+| Setting | Meaning |
+|---|---|
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `BASE_URL` | All three turn on hosted mode. With only some of them, the server refuses to start |
+| `OAUTH_SCOPE` | Scopes for an OAuth App. Default `repo read:org` |
+| `HOST`, `PORT` | Default `127.0.0.1` and `4321`. Without hosted mode, any other `HOST` is refused |
+
+Sessions live in memory for up to eight hours, so run one instance. A restart signs everyone out.
+Anyone with a GitHub account can sign in, but sees only what that account can already see. `/healthz` is for probes.
 
 ## Controls
 
@@ -47,12 +77,14 @@ GitHub's contribution graph is not used. Without the `read:user` scope it silent
 
 ## Privacy
 
-The server listens on 127.0.0.1 only, rejects foreign `Host` headers, and never sends the token to the browser.
-Results are cached in memory for 10 minutes. The only outside services contacted are GitHub's API (by the server)
+The server rejects foreign `Host` headers and never sends a token to the browser. A local copy listens on 127.0.0.1 only.
+Tokens and results stay in memory. Results are cached for 10 minutes, separately for each signed-in person, and signing
+out revokes the token. The only outside services contacted are GitHub's API (by the server)
 and GitHub's avatar host (by the browser).
 
 ## Layout
 
+- `src/app.js` routes requests; `config.js`, `sessions.js` and `oauth.js` run hosted mode.
 - `src/` fetches from GitHub (`collect.js`, `collect-user.js`) and computes the recap (`stats.js`, `user-stats.js`).
 - `public/js/repo-slides.js` and `user-slides.js` define the slides from parts in `slide-kit.js`.
 - `story.js` plays them; `card.js` draws the share card.
